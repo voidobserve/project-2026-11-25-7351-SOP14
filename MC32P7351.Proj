@@ -1,9 +1,16 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project MCU="MC32P7351" ID="0x7351" MCU_Type="CRISC" Date="2012-08-28" VS="1.01">
   <ProWindows>
     <Explorer fName="PWM">
       <SouceCode fName="SourceCode">
         <asmFile fName="MC32P7351.c" fPath="\MC32P7351.c" />
+        <asmFile fName="bsp.c" fPath="\bsp.c" />
+        <asmFile fName="key.c" fPath="\key.c" />
+        <asmFile fName="led.c" fPath="\led.c" />
+        <asmFile fName="motor.c" fPath="\motor.c" />
+        <asmFile fName="power.c" fPath="\power.c" />
+        <asmFile fName="pump.c" fPath="\pump.c" />
+        <asmFile fName="tick.c" fPath="\tick.c" />
       </SouceCode>
       <SouceCode fName="Output">
         <asmFile fName="MC32P7351.lst" fPath="\MC32P7351.lst" />
