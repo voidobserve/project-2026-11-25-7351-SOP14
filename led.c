@@ -157,13 +157,14 @@ void led_task(void)
 
     /* 充电器已插入：设备处于关机态，指示灯只反映充电过程 */
     if (0 != charger_in) {
-        if (0 != charging) {
+        if ((0 != charging) && (0 == charge_full_forced)) {
             if (0 == breath_running) {
                 led_breath_start(); /* 进入充电：启动 10kHz 呼吸中断 */
             }
             led_green_off(); /* 充电中：绿灯灭，红灯由 led_breath_tick 做呼吸 */
         } else {
-            /* 充满（P15 高阻 → 内部上拉读成高）：绿灯常亮，红灯灭 */
+            /* 充满：P15 高阻被上拉读成高，或充电累计满 2h5min 强制判满
+             * → 绿灯常亮，红灯灭 */
             if (0 != breath_running) {
                 led_breath_stop();
             }

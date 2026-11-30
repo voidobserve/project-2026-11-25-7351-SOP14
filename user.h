@@ -75,7 +75,7 @@ typedef unsigned long uint32_t; /* 32 位 */
                  * ADC_FULL_SCALE / ADC_VREF_MV))
 
 #define LOW_BATTERY_MV         (6500)                        /* 低电量电压 6.5V */
-#define SHUTDOWN_MV            (6200)                        /* 关机电压 6.2V */
+#define SHUTDOWN_MV            (6300)                        /* 关机电压 6.3V */
 #define LOW_BATTERY_RAW        BAT_MV_TO_RAW(LOW_BATTERY_MV) /* 6.5V → 2837 */
 #define SHUTDOWN_RAW           BAT_MV_TO_RAW(SHUTDOWN_MV)    /* 6.2V → 2706 */
 #define LOW_BATTERY_CONFIRM_MS (5000) /* 低于 6.5V 持续 5s 才报警（防瞬时压降误报） */
@@ -102,6 +102,12 @@ typedef unsigned long uint32_t; /* 32 位 */
 #define CHARGE_VOTE_CHARGING_MIN (10)  /* 窗口内低电平 ≥10 次 → 判为充电中 */
 #define CHARGE_VOTE_FULL_MAX     (2)   /* 窗口内低电平 ≤2 次 → 认为这一窗是'高' */
 #define CHARGE_FULL_WINDOWS      (2)   /* 连续 2 个'高'窗口（约 600ms）才判已充满 */
+
+/* 计时兜底：充电累计满 CHARGE_FORCE_FULL_SEC 秒后，强制按"充满"显示。
+ * 用于 P15 一直报充电中的情况（没装电池、状态脚卡在低电平），到点也能提示充满。
+ * 计时从"确认插入充电器"开始，拔掉充电器清零。2h5min = 2×3600 + 5×60 = 7500s */
+#define CHARGE_FORCE_FULL_SEC (7500) /* 2h5min */
+#define CHARGE_SEC_MS         (1000) /* 1s = 1000ms，用于秒计数 */
 
 /* ===================================================
  * 气泵 / 气阀（P03 气泵、P13 气阀，高电平有效）

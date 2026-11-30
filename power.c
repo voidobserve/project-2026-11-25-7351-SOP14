@@ -19,6 +19,8 @@
 ;  *       充电显示（充电芯片 2 脚接 P15，开漏）：
 ;  *         充电中 → P15 被拉低/脉冲 → charging=1 → 红灯呼吸
 ;  *         充满   → P15 高阻，被内部上拉读成高 → charging=0 → 绿灯常亮
+;  *         兜底   → 充电累计满 2h5min（从插入充电器起算）→ charge_full_forced=1
+;  *                  → 即使 P15 一直报充电中，也按绿灯常亮显示
 ;  *
 ;  *       休眠策略（HOLD2 + WDT）：
 ;  *         条件：已关机 + 无充电器 + 充电器去抖完成 + 按键已松开并消抖完成 + 气路空闲
@@ -36,6 +38,7 @@ volatile uint8_t heater_on;   /* 1=加热开启 */
 volatile uint8_t charger_in;  /* 1=充电器已插入 */
 volatile uint8_t low_battery; /* 1=低电量报警中（红灯闪） */
 volatile uint8_t charging;    /* 1=充电芯片正在充电（P15 为低） */
+volatile uint8_t charge_full_forced; /* 1=充电累计满 2h5min，强制显示充满 */
 
 static uint16_t battery_sum;  /* 8 次采样的累加和 */
 static uint8_t battery_count; /* 已累计的采样次数 */
@@ -55,6 +58,8 @@ static uint8_t charge_low_cnt;      /* 充电状态滤波窗口内读到低电�
 static uint16_t charge_sample_ms;   /* 上次采样 P15 的时刻 */
 static uint16_t charge_window_ms;   /* 当前投票窗口的起始时刻 */
 static uint8_t charge_full_windows; /* 连续判为'高'的窗口数（用于确认充满） */
+static uint16_t charge_elapsed_sec; /* 本次充电累计秒数（7500s 用 uint16 足够） */
+static uint16_t charge_sec_mark_ms; /* 秒计数的 1ms 时间戳（相位对齐，防累计漂移） */
 
 static uint8_t was_on;         /* 上一轮的运行状态（用于捕捉开机瞬间） */
 static uint16_t on_mark_100ms; /* 本次开机的时刻（100ms 计数） */
@@ -160,11 +165,28 @@ void charger_scan(void)
         charge_sample_ms = 0;
         charge_window_ms = 0;
         charge_full_windows = 0;
+        charge_elapsed_sec = 0; /* 拔掉充电器：充电计时清零 */
+        charge_sec_mark_ms = 0;
+        charge_full_forced = 0;
     } else {
         now_ms = tick_now_ms();
 
         if ((uint16_t)(now_ms - charge_sample_ms) >= CHARGE_SAMPLE_MS) {
             charge_sample_ms = now_ms;
+
+            /* 充电累计计时：从"确认插入充电器"起算，每满 1s 加 1；
+             * 到 2h5min 后锁存"强制充满"，即使 P15 一直报充电中也会显示绿灯。
+             * 用 +=1000 对齐秒相位，避免 10ms 采样抖动累积成误差。 */
+            if ((uint16_t)(now_ms - charge_sec_mark_ms) >= CHARGE_SEC_MS) {
+                charge_sec_mark_ms += CHARGE_SEC_MS;
+
+                if (charge_elapsed_sec < 0xFFFF) {
+                    charge_elapsed_sec++;
+                }
+                if (charge_elapsed_sec >= CHARGE_FORCE_FULL_SEC) {
+                    charge_full_forced = 1;
+                }
+            }
 
             if (CHARGE_STATUS_CHARGING == PIN_CHARGE_STATUS) {
                 if (charge_low_cnt < 0xFF) {
@@ -228,6 +250,9 @@ void charger_scan(void)
         charge_full_windows = 0;
         charge_window_ms = tick_now_ms();
         charge_sample_ms = charge_window_ms;
+        charge_elapsed_sec = 0; /* 新的一次充电：2h5min 计时从头开始 */
+        charge_sec_mark_ms = charge_window_ms;
+        charge_full_forced = 0;
 
         power_off(); /* 插入充电器：无论处于什么状态都关机 */
     }
